@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   e2e-mvp:
-    runs-on: ubuntu-latest
+    # The locked Playwright version lacks Chromium dependencies for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
 
     steps:
@@ -52,7 +53,7 @@ jobs:
       - name: Install E2E deps
         working-directory: tests/e2e
         run: |
-          npm install
+          npm ci
           npx playwright install --with-deps chromium
 
       - name: Start fixture server
