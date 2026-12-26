@@ -300,3 +300,17 @@ test('22 pdf preview applies custom watermark settings', async ({ page }) => {
   expect(nextColumn).toBeDefined();
   expect(nextColumn!.left - positions[0].left).toBe(137);
 });
+
+test('pdf preview keeps document scripting disabled with old viewer preferences', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pdfjs.preferences', JSON.stringify({ enableScripting: true }));
+  });
+  const file = encodeURIComponent(b64(`${fixtureBase}/sample.pdf`));
+  await page.goto(`/onlinePreview?url=${file}`);
+  const viewer = page.frameLocator('#pdfFrame');
+  await expect(viewer.locator('.page canvas').first()).toBeVisible();
+  const enabled = await viewer.locator('body').evaluate(() =>
+    (window as any).PDFViewerApplication.pdfViewer.enableScripting,
+  );
+  expect(enabled).toBe(false);
+});
