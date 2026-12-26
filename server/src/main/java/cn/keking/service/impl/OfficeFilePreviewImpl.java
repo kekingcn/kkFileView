@@ -23,7 +23,9 @@ import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -40,6 +42,9 @@ public class OfficeFilePreviewImpl implements FilePreview {
 
     // 用于处理回调的线程池
     private static final ExecutorService callbackExecutor = Executors.newFixedThreadPool(3);
+
+    private record PdfConversion(String sourceUrl, String outputPath) {}
+    private final Set<PdfConversion> activePdfConversions = ConcurrentHashMap.newKeySet();
 
     private final FileHandlerService fileHandlerService;
     private final OfficeToPdfService officeToPdfService;
@@ -135,9 +140,33 @@ public class OfficeFilePreviewImpl implements FilePreview {
             }
         }
 
-        // 处理普通Office转PDF预览
-        return handleRegularOfficePreview(model, fileAttribute, fileName, forceUpdatedCache, cacheName, outFilePath,
-                isHtmlView, userToken, filePassword);
+        // Cover the download as well as conversion and cache publication. Duplicate requests
+        // can poll the existing waiting page without occupying another Office process.
+        PdfConversion conversion = null;
+        if (!isHtmlView && !fileAttribute.isCompressFile() && !forceUpdatedCache && !userToken
+                && !StringUtils.hasLength(filePassword) && !StringUtils.hasLength(fileAttribute.getKkProxyAuthorization())
+                && StringUtils.hasText(fileAttribute.getUrl()) && StringUtils.hasText(outFilePath)
+                && ConfigConstants.isCacheEnabled()) {
+            conversion = new PdfConversion(fileAttribute.getUrl(), outFilePath);
+            if (!activePdfConversions.add(conversion)) {
+                if (fileHandlerService.getConvertedFile(cacheName) != null) {
+                    model.addAttribute("pdfUrl", WebUtils.encodeFileName(cacheName));
+                    return PDF_FILE_PREVIEW_PAGE;
+                }
+                model.addAttribute("fileName", fileName);
+                model.addAttribute("time", ConfigConstants.getTime());
+                model.addAttribute("message", "文件正在转换中，请稍候...");
+                return WAITING_FILE_PREVIEW_PAGE;
+            }
+        }
+        try {
+            return handleRegularOfficePreview(model, fileAttribute, fileName, forceUpdatedCache, cacheName, outFilePath,
+                    isHtmlView, userToken, filePassword);
+        } finally {
+            if (conversion != null) {
+                activePdfConversions.remove(conversion);
+            }
+        }
     }
 
     /**
