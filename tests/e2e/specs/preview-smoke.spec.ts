@@ -110,6 +110,53 @@ test('09 pdf preview', async ({ request }) => {
   expectAnyContains(body, ['图片预览', 'sample.pdf', 'pdf'], 'pdf preview');
 });
 
+test('pdf reports a failed download and can retry the same viewer URL', async ({ page }) => {
+  await page.route('**/getCorsFile?*', route => route.fulfill({ status: 404 }), { times: 1 });
+  const url = encodeURIComponent(b64(`${fixtureBase}/sample.pdf`));
+  await page.goto(`/onlinePreview?url=${url}&watermarkTxt=retry`);
+  const error = page.locator('#pdfError');
+  await expect(error).toContainText('加载失败');
+  const original = await page.locator('#pdfFrame').getAttribute('src');
+  await error.getByRole('button', { name: '重新加载' }).click();
+  await expect(page.frameLocator('#pdfFrame').locator('.page canvas').first()).toBeVisible();
+  await expect(page.locator('#pdfFrame')).toHaveAttribute('src', original!);
+  await expect(error).toBeHidden();
+});
+
+test('pdf offers retry for a stalled worker', async ({ page }) => {
+  await page.clock.install();
+  const worker = page.waitForRequest('**/pdf.worker.mjs*');
+  await page.route('**/pdf.worker.mjs*', () => {}, { times: 1 });
+  const url = encodeURIComponent(b64(`${fixtureBase}/sample.pdf`));
+  await page.goto(`/onlinePreview?url=${url}`, { waitUntil: 'domcontentloaded' });
+  await worker;
+  await page.clock.runFor(600);
+  await page.clock.fastForward(31_000);
+  await expect(page.locator('#pdfError')).toContainText('加载超时');
+  await page.getByRole('button', { name: '重新加载' }).click();
+  await expect(page.frameLocator('#pdfFrame').locator('.page canvas').first()).toBeVisible();
+  await expect(page.locator('#pdfError')).toBeHidden();
+});
+
+test('pdf does not time out while downloading after worker startup', async ({ page }) => {
+  await page.clock.install();
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/getCorsFile?*', async route => {
+    await hold;
+    await route.continue();
+  });
+  const download = page.waitForRequest('**/getCorsFile?*');
+  const url = encodeURIComponent(b64(`${fixtureBase}/sample.pdf`));
+  await page.goto(`/onlinePreview?url=${url}`, { waitUntil: 'domcontentloaded' });
+  await download;
+  await page.clock.runFor(600);
+  await page.clock.fastForward(60_000);
+  await expect(page.locator('#pdfError')).toBeHidden();
+  release();
+  await expect(page.frameLocator('#pdfFrame').locator('.page canvas').first()).toBeVisible();
+});
+
 test('10 docx preview', async ({ request }) => {
   const body = await openPreviewBody(request, `${fixtureBase}/sample.docx`, true);
   expectAnyContains(body, ['图片预览', 'sample.docx', 'office'], 'docx preview');

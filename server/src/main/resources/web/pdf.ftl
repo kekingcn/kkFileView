@@ -29,6 +29,18 @@
             width: 48px;
             height: 48px;
         }
+        #pdfError {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 1rem;
+            background: white;
+            color: #333;
+            box-shadow: 0 2px 12px #0003;
+            text-align: center;
+        }
+        #pdfError button { padding: .5rem 1rem; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -39,7 +51,11 @@
     <#assign finalUrl="${baseUrl}${pdfUrl}">
 </#if>
 
-<iframe id="pdfFrame" src="about:blank"></iframe>
+<iframe id="pdfFrame" src="about:blank" title="PDF 预览"></iframe>
+<div id="pdfError" role="alert" hidden>
+    <p id="pdfErrorMessage"></p>
+    <button type="button" id="pdfRetry">重新加载</button>
+</div>
 
 <#if "false" == switchDisabled>
     <img class="img-preview" src="images/jpg.svg" alt="使用图片预览" title="使用图片预览" onclick="goForImage()"/>
@@ -82,8 +98,61 @@
 <#else>
 	viewerUrl += "&pagemode=none";
 </#if>
-    var iframe = document.getElementById('pdfFrame');
-    iframe.src = viewerUrl;
+    const pdfError = document.getElementById('pdfError');
+
+    function loadViewer(frame) {
+        pdfError.hidden = true;
+        frame.src = viewerUrl;
+        let deadline = Date.now() + 30000;
+        let loadingTask;
+
+        function finish(message) {
+            clearInterval(timer);
+            if (!frame.isConnected) return;
+            document.getElementById('pdfErrorMessage').textContent = message || '';
+            pdfError.hidden = !message;
+        }
+
+        const timer = setInterval(function () {
+            let app;
+            try {
+                app = frame.contentWindow.PDFViewerApplication;
+            } catch (error) {
+                // Cross-origin viewers cannot be monitored from the parent.
+                clearInterval(timer);
+                return;
+            }
+            if (app && app.pdfDocument) {
+                finish();
+                return;
+            }
+            if (!loadingTask && app && app.pdfLoadingTask) {
+                loadingTask = app.pdfLoadingTask;
+                deadline = Date.now() + 20000;
+                loadingTask.promise.then(function () {
+                    finish();
+                }, function () {
+                    finish('文件加载失败，请稍后重试');
+                });
+            }
+            // PDF.js 5 creates the transport after worker startup. Keep observing
+            // the promise for errors, but never time the document download itself.
+            if (loadingTask && loadingTask._transport) {
+                clearInterval(timer);
+            } else if (Date.now() >= deadline) {
+                finish('文件加载超时，请检查网络后重试');
+            }
+        }, 500);
+    }
+
+    document.getElementById('pdfRetry').addEventListener('click', function () {
+        const previous = document.getElementById('pdfFrame');
+        const next = previous.cloneNode(false);
+        next.src = 'about:blank';
+        previous.replaceWith(next);
+        loadViewer(next);
+    });
+    loadViewer(document.getElementById('pdfFrame'));
 
     // 图片预览切换
     function goForImage() {
