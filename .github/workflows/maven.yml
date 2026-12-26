@@ -42,6 +42,10 @@ jobs:
         -Dtest=FtpCommandSecurityTests,UploadPathSecurityTests,PreviewSourceSecurityTests,PreviewParameterSecurityTests,ArchiveDirectorySecurityTests,ActuatorExposureSecurityTests,ActuatorOverrideExposureSecurityTests,ArchiveTraversalSecurityTests,FileControllerPathSecurityTests,FileControllerDeleteSecurityTests
         test
 
+    - name: Guard profile tests
+      if: runner.os == 'Linux'
+      run: mvn -B -Pguard -pl server "-Dtest=Guard*Tests" test
+
     - name: Validate Windows deployment
       if: runner.os == 'Windows'
       shell: powershell

@@ -28,7 +28,7 @@ class GuardDisabledTests extends GuardHttpTestSupport {
 
     @Test
     void shippedConfigurationSwitchesTheLibraryOff() {
-        // spring-boot-guard defaults guard.enabled to true, so application.properties is what keeps the guard off.
+        // spring-boot-guard defaults guard.enabled to true, so guard-defaults.properties is what keeps the guard off.
         assertEquals("false", environment.getProperty("guard.enabled"));
         assertEquals(0, context.getBeanNamesForType(GuardSecurityAutoConfiguration.class).length);
         assertEquals(0, context.getBeanNamesForType(GuardProperties.class).length);

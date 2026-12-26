@@ -163,12 +163,33 @@ Guard Core is an optional, off-by-default application-layer guard (rate limits, 
 
 ### 启用 / Enable
 
+需要两步，缺一不可。Two steps, and both are required.
+
+**1. 部署包含 Guard 的包 / Deploy the build that contains the guard**
+
+| 构建命令 / Build | 内容 / Contents |
+|---|---|
+| `mvn package` | 默认包，不包含 Guard 的代码和依赖 / The default package, without the guard code or its dependencies |
+| `mvn -Pguard package` | 包含 Guard，但运行时仍默认关闭 / Contains the guard, still off at runtime |
+
+两种构建的文件名相同（`server/target/kkFileView-*.jar`、`.tar.gz`、`.zip`），后一次构建会覆盖前一次。用下面的命令确认部署的是哪一个，有输出就是 Guard 包。Both builds use the same file names, so check which one you are deploying. The guard build prints a line, the default build prints nothing:
+
+```bash
+unzip -l kkFileView-*.jar | grep spring-boot-guard
+```
+
+Docker 镜像使用 `server/target` 中的 `.tar.gz`，所以先执行 `mvn -Pguard package`，再构建镜像。The Docker image is built from the `.tar.gz` in `server/target`, so run `mvn -Pguard package` first.
+
+**2. 在运行时开启 / Switch it on at runtime**
+
 ```properties
 guard.enabled = true
 # 或环境变量 / or: KK_GUARD_ENABLED=true
 ```
 
-不设置 `guard.enabled` 或设置为 `false` 时，不会注册任何 Guard 组件，行为与之前完全一致。建议先用 `KK_GUARD_PASSIVE_MODE=true`（只记录不拦截）观察一段时间，再关闭观察模式。完整配置见 `application.properties` 的“十五、Guard Core 应用层防护”。
+默认包会忽略这个配置。使用 Guard 包时，不设置 `guard.enabled` 或设置为 `false` 不会注册任何 Guard 组件，行为与默认包一致。The default build ignores this setting.
+
+建议先用 `KK_GUARD_PASSIVE_MODE=true`（只记录不拦截）观察一段时间，再关闭观察模式。所有配置、默认值和 `KK_GUARD_*` 环境变量见 [`guard-defaults.properties`](server/src/guard/resources/guard-defaults.properties)。它们以最低优先级加载，升级时保留旧的 `application.properties` 也会生效，并且会被该文件、环境变量或启动参数中的同名 `guard.*` 配置覆盖。All settings, defaults and `KK_GUARD_*` variables are in that file. They load with the lowest precedence, so they also apply when you keep an older `application.properties`, and any `guard.*` value you set yourself wins.
 
 ### 它做什么 / What it does
 
@@ -177,8 +198,8 @@ guard.enabled = true
 | 转换、预览、远程读取、入队被刷（LibreOffice 转换消耗大量 CPU） | 每个客户端的全局和分接口请求限制，超限返回 429 | `guard.rate-limit`、`guard.endpoint-rate-limits[...]` |
 | 目录穿越、注入、XSS、扫描探测（路径、查询参数、请求头、请求体，包含 Base64 解码后的 url） | 攻击特征检测，返回 400，持续触发的客户端自动封禁 | `guard.enabled-detection-categories`、`guard.auto-ban-*` |
 | 反复读取不存在的远程文件 | 同一接口累计大量 404 的客户端封禁 | `guard.global-behavior-rules[0]` |
-| 删除密码被猜解 | 删除失败超过 5 次的客户端封禁 1 小时 | `FileController#deleteFile` 上的 `@GuardReturnMonitor` |
-| 上传请求过大或类型不对 | `/fileUpload` 只接受 `multipart/form-data`，Content-Length 超过 500MB 直接返回 413 | `FileController#fileUpload` 上的注解 |
+| 删除密码被猜解 | 删除失败超过 5 次的客户端封禁 1 小时 | `GuardedFileController#deleteFile` 上的 `@GuardReturnMonitor` |
+| 上传请求过大或类型不对 | `/fileUpload` 只接受 `multipart/form-data`，Content-Length 超过 500MB 直接返回 413 | `GuardedFileController#fileUpload` 上的注解 |
 | 写操作接口被匿名调用（上传、创建文件夹、删除、addTask） | IP 白名单和/或密钥（请求头 `X-KK-Admin-Key`），同时设置时两者都必须满足 | `KK_GUARD_ADMIN_ALLOWED_IPS`、`KK_GUARD_ADMIN_KEY` |
 
 ### 诚实的限制 / Honest limits
