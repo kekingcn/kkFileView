@@ -4,6 +4,7 @@ import cn.keking.config.ConfigConstants;
 import cn.keking.utils.WebUtils;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.List;
 import java.util.Locale;
@@ -49,7 +50,15 @@ public class TrustHostFilter implements Filter {
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
-        List<String> urls = WebUtils.getSourceUrls(request);
+        List<String> urls = new ArrayList<>(WebUtils.getSourceUrls(request));
+        String[] files = request.getParameterValues("file");
+        if (files != null) {
+            for (String file : files) {
+                if (file != null && !file.isBlank()) {
+                    urls.add(file);
+                }
+            }
+        }
         String rejectedUrl = urls.stream()
                 .filter(url -> !WebUtils.isValidUrl(url) || isNotTrustHost(WebUtils.getHost(url)))
                 .findFirst().orElse(null);
