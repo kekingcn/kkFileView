@@ -5751,9 +5751,10 @@ const defaultOptions = {
     value: true,
     kind: OptionKind.VIEWER + OptionKind.PREFERENCE
   },
+  // kkFileView previews untrusted documents. Ignore saved scripting preferences.
   enableScripting: {
-    value: true,
-    kind: OptionKind.VIEWER + OptionKind.PREFERENCE
+    value: false,
+    kind: OptionKind.VIEWER
   },
   enableSignatureEditor: {
     value: false,
@@ -6516,7 +6517,6 @@ class BasePreferences {
     enableOptimizedPartialRendering: false,
     enablePermissions: false,
     enablePrintAutoRotate: true,
-    enableScripting: true,
     enableSignatureEditor: false,
     enableUpdatedAddImage: false,
     externalLinkTarget: 0,

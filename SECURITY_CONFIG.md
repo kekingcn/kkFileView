@@ -56,6 +56,12 @@ docker run -d \
   keking/kkfileview:4.4.0
 ```
 
+### 5. PDF 文档脚本
+
+内置 PDF.js 阅读器默认关闭 PDF 文档脚本（`enableScripting=false`）。升级后，浏览器之前保存的同名偏好不会重新启用它。此设置不需要修改 `application.properties`。
+
+依赖 PDF 内嵌脚本的表单计算和交互可能无法运行。普通 PDF 页面仍可预览。替换内置阅读器或升级 PDF.js 时，请复测文档脚本开关及普通页面的渲染。
+
 ## 🛡️ 安全最佳实践
 
 ### ✅ 推荐配置
