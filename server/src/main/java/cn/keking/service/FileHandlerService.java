@@ -256,15 +256,8 @@ public class FileHandlerService {
             } catch (UnsupportedEncodingException e) {
                 e.printStackTrace();
             }
-        }else {
-            url = Objects.requireNonNull(WebUtils.encodeUrlFileName(url))
-                    .replaceAll("\\+", "%20")
-                    .replaceAll("%3A", ":")
-                    .replaceAll("%2F", "/")
-                    .replaceAll("%3F", "?")
-                    .replaceAll("%26", "&")
-                    .replaceAll("%3D", "=");
-
+        } else {
+            url = WebUtils.encodeUrlFileName(url);
         }
         originFileName = KkFileUtils.htmlEscape(originFileName);  //文件名处理
         if (!KkFileUtils.validateFileNameLength(originFileName)) {
