@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   e2e-nightly:
-    runs-on: ubuntu-latest
+    # The locked Playwright version lacks Chromium dependencies for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
 
     steps:
