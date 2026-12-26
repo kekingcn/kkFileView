@@ -12,11 +12,11 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.UriUtils;
 
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
-import java.io.UnsupportedEncodingException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLEncoder;
@@ -99,11 +99,14 @@ public class WebUtils {
             return null;
         }
         if (!UrlEncoderUtils.hasUrlEncoded(fullFileName)) {  //判断文件名是否转义
-            try {
-                urlStr = URLEncoder.encode(urlStr, "UTF-8").replaceAll("\\+", "%20").replaceAll("%3A", ":").replaceAll("%2F", "/").replaceAll("%3F", "?").replaceAll("%26", "&").replaceAll("%3D", "=");
-            } catch (UnsupportedEncodingException e) {
-                LOGGER.error("Failed to encode URL: {}", urlStr, e);
-            }
+            int separator = urlStr.indexOf('?');
+            String path = separator < 0 ? urlStr : urlStr.substring(0, separator);
+            String query = separator < 0 ? "" : urlStr.substring(separator);
+            // Escape raw characters without double-encoding existing query escapes or changing literal '+'.
+            query = UriUtils.encodeQuery(query, StandardCharsets.UTF_8).replaceAll("%25(?=[0-9a-fA-F]{2})", "%");
+            urlStr = URLEncoder.encode(path, StandardCharsets.UTF_8)
+                    .replace("+", "%20").replace("%3A", ":").replace("%2F", "/")
+                    .replace("%26", "&").replace("%3D", "=") + query;
         }
         return urlStr;
     }
@@ -230,7 +233,12 @@ public class WebUtils {
         if (fileNameEndIndex < fileNameStartIndex) {
             return url;
         }
-        encodedFileName = URLEncoder.encode(noQueryUrl.substring(fileNameStartIndex, fileNameEndIndex), StandardCharsets.UTF_8);
+        String stem = noQueryUrl.substring(fileNameStartIndex, fileNameEndIndex);
+        // The local file loader uses URL.getPath() literally. Keep valid path characters
+        // such as '&' and '=' intact without decoding any part of the source URL.
+        encodedFileName = url.regionMatches(true, 0, "file:", 0, 5)
+                ? UriUtils.encodePathSegment(stem, StandardCharsets.UTF_8)
+                : URLEncoder.encode(stem, StandardCharsets.UTF_8).replace("+", "%20");
         return url.substring(0, fileNameStartIndex) + encodedFileName + url.substring(fileNameEndIndex);
     }
 
