@@ -435,6 +435,8 @@
                 </dependency>
             </dependencies>
             <build>
+                <!-- 独立的输出目录：否则先执行 -Pguard 再执行默认构建时，残留的 META-INF/spring.factories 会使默认包无法启动 -->
+                <directory>${project.basedir}/target/guard</directory>
                 <plugins>
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>

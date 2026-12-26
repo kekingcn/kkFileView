@@ -167,18 +167,18 @@ Guard Core is an optional, off-by-default application-layer guard (rate limits, 
 
 **1. 部署包含 Guard 的包 / Deploy the build that contains the guard**
 
-| 构建命令 / Build | 内容 / Contents |
-|---|---|
-| `mvn package` | 默认包，不包含 Guard 的代码和依赖 / The default package, without the guard code or its dependencies |
-| `mvn -Pguard package` | 包含 Guard，但运行时仍默认关闭 / Contains the guard, still off at runtime |
+| 构建命令 / Build | 输出目录 / Output | 内容 / Contents |
+|---|---|---|
+| `mvn package` | `server/target/` | 默认包，不包含 Guard 的代码和依赖 / The default package, without the guard code or its dependencies |
+| `mvn -Pguard package` | `server/target/guard/` | 包含 Guard，但运行时仍默认关闭 / Contains the guard, still off at runtime |
 
-两种构建的文件名相同（`server/target/kkFileView-*.jar`、`.tar.gz`、`.zip`），后一次构建会覆盖前一次。用下面的命令确认部署的是哪一个，有输出就是 Guard 包。Both builds use the same file names, so check which one you are deploying. The guard build prints a line, the default build prints nothing:
+两种构建的文件名相同（`kkFileView-*.jar`、`.tar.gz`、`.zip`）。对已部署的包可以用下面的命令确认，有输出就是 Guard 包。Both builds use the same file names. To check a deployed package, run this. The guard build prints a line, the default build prints nothing:
 
 ```bash
 unzip -l kkFileView-*.jar | grep spring-boot-guard
 ```
 
-Docker 镜像使用 `server/target` 中的 `.tar.gz`，所以先执行 `mvn -Pguard package`，再构建镜像。The Docker image is built from the `.tar.gz` in `server/target`, so run `mvn -Pguard package` first.
+构建包含 Guard 的 Docker 镜像时，把 `Dockerfile` 中 `ADD` 的路径改为 `server/target/guard/kkFileView-*.tar.gz`。For a Docker image with the guard, change the `ADD` path in the `Dockerfile` to `server/target/guard/kkFileView-*.tar.gz`.
 
 **2. 在运行时开启 / Switch it on at runtime**
 
