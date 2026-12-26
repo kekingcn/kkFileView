@@ -1,5 +1,7 @@
 package cn.keking.config;
 
+import java.util.Locale;
+
 import org.apache.commons.lang3.StringUtils;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
@@ -60,7 +62,7 @@ public class RedissonConfig {
         String pwd = StringUtils.isBlank(password) ? null : password;
 
         // 根据模式构建配置
-        switch (mode.toLowerCase()) {
+        switch (mode.toLowerCase(Locale.ROOT)) {
             case "cluster":
                 configureClusterMode(config, pwd);
                 break;
