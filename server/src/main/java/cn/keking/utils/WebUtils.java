@@ -233,8 +233,12 @@ public class WebUtils {
         if (fileNameEndIndex < fileNameStartIndex) {
             return url;
         }
-        encodedFileName = URLEncoder.encode(noQueryUrl.substring(fileNameStartIndex, fileNameEndIndex), StandardCharsets.UTF_8)
-                .replace("+", "%20");
+        String stem = noQueryUrl.substring(fileNameStartIndex, fileNameEndIndex);
+        // The local file loader uses URL.getPath() literally. Keep valid path characters
+        // such as '&' and '=' intact without decoding any part of the source URL.
+        encodedFileName = url.regionMatches(true, 0, "file:", 0, 5)
+                ? UriUtils.encodePathSegment(stem, StandardCharsets.UTF_8)
+                : URLEncoder.encode(stem, StandardCharsets.UTF_8).replace("+", "%20");
         return url.substring(0, fileNameStartIndex) + encodedFileName + url.substring(fileNameEndIndex);
     }
 

@@ -44,4 +44,14 @@ public class WebUtilsTests {
         assertEquals("https://example.org/%E8%A1%A8%201.docx" + query,
                 new FileHandlerService(null).getFileAttribute(raw, null).getUrl());
     }
+
+    @Test
+    void preserveLiteralFilePathDelimitersWhenPreparingLocalOfficeDownload() throws Exception {
+        String query = "?name=a%26b%3Dc";
+        String source = "file:///preview/a&b=c.docx" + query;
+        String download = new FileHandlerService(null).getFileAttribute(source, null).getUrl();
+
+        assertEquals(source, download);
+        assertEquals("/preview/a&b=c.docx", WebUtils.normalizedURL(download).getPath());
+    }
 }
