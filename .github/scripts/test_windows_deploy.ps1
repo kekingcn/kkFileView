@@ -42,21 +42,45 @@ try {
     $Log = New-Item -ItemType Directory -Path (Join-Path $App 'log')
     $Startup = Join-Path $AppBin.FullName 'startup.bat'
     Copy-Item (Join-Path $PSScriptRoot '..\..\server\src\main\bin\startup.bat') $Startup
-    New-Item -ItemType File -Path (Join-Path $AppBin.FullName 'kkFileView-test.jar') | Out-Null
-    # A stub beside the jar records the working directory and command without starting Java.
-    Set-Content -LiteralPath (Join-Path $AppBin.FullName 'java.cmd') -Encoding Ascii -Value @(
-        '@echo off', 'cd', 'echo %*', 'exit /b 0'
+    # Run a tiny real jar so control returns to startup.bat after java.exe exits.
+    $Source = Join-Path $TempRoot 'StartupProbe.java'
+    $Jar = Join-Path $AppBin.FullName 'kkFileView-test.jar'
+    Set-Content -LiteralPath $Source -Encoding Ascii -Value @'
+public class StartupProbe {
+    public static void main(String[] args) {
+        System.out.println(System.getProperty("user.dir"));
+        System.out.println(System.getProperty("spring.config.location"));
+        System.exit(17);
+    }
+}
+'@
+    & javac -d $TempRoot $Source
+    if ($LASTEXITCODE -ne 0) { throw 'Could not compile startup probe' }
+    & jar --create --file $Jar --main-class StartupProbe -C $TempRoot StartupProbe.class
+    if ($LASTEXITCODE -ne 0) { throw 'Could not package startup probe' }
+
+    # Observe the return code and directory in the same cmd.exe as the batch file.
+    $Caller = Join-Path $TempRoot 'caller.bat'
+    Set-Content -LiteralPath $Caller -Encoding Ascii -Value @(
+        '@echo off',
+        'call "%~dp0preview app\bin\startup.bat"',
+        'if not "%errorlevel%"=="17" exit /b 1',
+        'cd > "%~dp0after.txt"',
+        'exit /b 0'
     )
     Push-Location $TempRoot
     try {
-        & $Startup
-        if ($LASTEXITCODE -ne 0) { throw 'Startup failed outside bin' }
+        & $Caller
+        if ($LASTEXITCODE -ne 0) { throw 'Startup did not propagate the Java exit code' }
     } finally {
         Pop-Location
     }
+    if ((Get-Content -LiteralPath (Join-Path $TempRoot 'after.txt')) -ne $TempRoot) {
+        throw 'Startup did not restore the caller directory'
+    }
     $Trace = Get-Content -LiteralPath (Join-Path $Log.FullName 'kkFileView.log')
-    if ($Trace[0] -ne $AppBin.FullName -or $Trace[1] -ne '-Dspring.config.location=..\config\application.properties -jar "kkFileView-test.jar"') {
-        throw 'Startup used an unexpected working directory, config path or jar'
+    if ($Trace[0] -ne $AppBin.FullName -or $Trace[1] -ne '..\config\application.properties') {
+        throw 'Startup used an unexpected working directory or config path'
     }
 
     Write-Host 'Windows deployment syntax and configuration migration tests passed'
