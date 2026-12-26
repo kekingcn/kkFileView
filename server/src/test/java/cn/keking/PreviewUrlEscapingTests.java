@@ -29,7 +29,7 @@ class PreviewUrlEscapingTests {
             FileAttribute file = new FileAttribute();
             file.setName("report." + suffix);
             file.setSuffix(suffix);
-            file.setOfficePreviewType("pdf");
+            file.setOfficePreviewType(suffix);
             file.setCacheName("url-escaping-test." + suffix);
 
             ExtendedModelMap model = new ExtendedModelMap();
