@@ -30,17 +30,17 @@
 <script>
     (function() {
         // 获取最终文件地址
-        var fileUrl = '${finalUrl}';
+        var url = '${finalUrl?js_string}';
         var kkagent = '${kkagent}';
         var baseUrl = '${baseUrl}';
         if (!baseUrl.endsWith('/')) baseUrl += '/';
 
         // 跨域或代理处理
-        if (kkagent === 'true' || !fileUrl.startsWith(baseUrl)) {
-            fileUrl = baseUrl + 'getCorsFile?urlPath=' + encodeURIComponent(Base64.encode(fileUrl)) + "&key=${kkkey}";
+        if (kkagent === 'true' || !url.startsWith(baseUrl)) {
+            url = baseUrl + 'getCorsFile?urlPath=' + encodeURIComponent(Base64.encode(url)) + "&key=${kkkey}";
         }
 
-        var encodedUrl = encodeURIComponent(fileUrl);
+        var encodedUrl = encodeURIComponent(url);
         var drawioBase = baseUrl + "drawio/index.html";
 
         // 构建查询参数（保留原有所有参数，增加 file=）
@@ -54,11 +54,11 @@
             gl: '0',
             edit: '_blank',
             lang: 'zh',
-            file: fileUrl   // 新增 ?file= 参数
+            file: url   // 新增 ?file= 参数
         });
 
         // 最终 URL：查询参数 + 原有的 #Uhash
-        var iframeSrc = drawioBase + '?' + params.toString() + '#Uhttp://127.0.0.1/1.drawio';
+        var iframeSrc = drawioBase + '?' + params.toString() + '#U' + encodedUrl;
 
         var iframe = document.getElementById('drawioFrame');
         iframe.src = iframeSrc;

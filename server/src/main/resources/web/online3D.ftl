@@ -58,11 +58,11 @@
 </head>
 <#-- 原始路径计算（不在这里做代理包装，代理逻辑统一在JS中处理） -->
 <#if currentUrl?contains("http://") || currentUrl?contains("https://") || currentUrl?contains("file://")>
-    <#assign rawModelUrl="${currentUrl}">
+    <#assign finalUrl="${currentUrl}">
 <#elseif currentUrl?contains("ftp://") >
-    <#assign rawModelUrl="${currentUrl}">
+    <#assign finalUrl="${currentUrl}">
 <#else>
-    <#assign rawModelUrl="${baseUrl}${currentUrl}">
+    <#assign finalUrl="${baseUrl}${currentUrl}">
 </#if>
 
 <body>
@@ -97,11 +97,12 @@
     <script type="text/javascript">
         (function($) {
             // ========== 后端注入变量 ==========
-            var RAW_MODEL_URL = '${rawModelUrl}';          // 可能是单个URL，也可能是逗号分隔的多个URL
+            var url = '${finalUrl?js_string}';
+            var RAW_MODEL_URL = url;          // 可能是单个URL，也可能是逗号分隔的多个URL
             var BASE_URL = '${baseUrl}'.endsWith('/') ? '${baseUrl}' : '${baseUrl}' + '/';
             var KK_AGENT = '${kkagent}' === 'true';
             var KK_KEY = '${kkkey}';
-            var MODEL_FILENAME = '${file.name}';
+            var MODEL_FILENAME = '${file.name?js_string}';
             
             // ========== 代理方法 ==========
             function getProxiedUrl(originalUrl) {
