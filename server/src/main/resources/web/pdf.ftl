@@ -106,20 +106,28 @@
         let deadline = Date.now() + 30000;
         let loadingTask;
 
-        function finish(message) {
-            clearInterval(timer);
+        function setMessage(message) {
             if (!frame.isConnected) return;
             document.getElementById('pdfErrorMessage').textContent = message || '';
             pdfError.hidden = !message;
         }
 
+        function finish(message) {
+            clearInterval(timer);
+            setMessage(message);
+        }
+
         const timer = setInterval(function () {
+            if (!frame.isConnected) {
+                clearInterval(timer);
+                return;
+            }
             let app;
             try {
                 app = frame.contentWindow.PDFViewerApplication;
             } catch (error) {
                 // Cross-origin viewers cannot be monitored from the parent.
-                clearInterval(timer);
+                finish();
                 return;
             }
             if (app && app.pdfDocument) {
@@ -128,6 +136,7 @@
             }
             if (!loadingTask && app && app.pdfLoadingTask) {
                 loadingTask = app.pdfLoadingTask;
+                setMessage();
                 deadline = Date.now() + 20000;
                 loadingTask.promise.then(function () {
                     finish();
@@ -138,9 +147,10 @@
             // PDF.js 5 creates the transport after worker startup. Keep observing
             // the promise for errors, but never time the document download itself.
             if (loadingTask && loadingTask._transport) {
-                clearInterval(timer);
-            } else if (Date.now() >= deadline) {
-                finish('文件加载超时，请检查网络后重试');
+                finish();
+            } else if (Date.now() >= deadline && pdfError.hidden) {
+                // The original frame may still recover before the user retries.
+                setMessage('文件加载超时，请检查网络后重试');
             }
         }, 500);
     }

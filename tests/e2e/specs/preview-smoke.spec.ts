@@ -138,6 +138,25 @@ test('pdf offers retry for a stalled worker', async ({ page }) => {
   await expect(page.locator('#pdfError')).toBeHidden();
 });
 
+test('pdf clears an initialization timeout when the original viewer starts late', async ({ page }) => {
+  await page.clock.install();
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/pdfjs/web/viewer.mjs*', async route => {
+    await hold;
+    await route.continue();
+  });
+  const script = page.waitForRequest('**/pdfjs/web/viewer.mjs*');
+  const url = encodeURIComponent(b64(`${fixtureBase}/sample.pdf`));
+  await page.goto(`/onlinePreview?url=${url}`, { waitUntil: 'domcontentloaded' });
+  await script;
+  await page.clock.fastForward(31_000);
+  await expect(page.locator('#pdfError')).toContainText('加载超时');
+  release();
+  await expect(page.frameLocator('#pdfFrame').locator('.page canvas').first()).toBeVisible();
+  await expect(page.locator('#pdfError')).toBeHidden();
+});
+
 test('pdf does not time out while downloading after worker startup', async ({ page }) => {
   await page.clock.install();
   let release!: () => void;
