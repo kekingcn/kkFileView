@@ -120,6 +120,18 @@ test('11 xlsx preview', async ({ request }) => {
   expectAnyContains(body, ['sample.xlsx预览', 'xlsx', 'office'], 'xlsx preview');
 });
 
+test('xlsx renders formulas with undeclared formats and preserves explicit date formats', async ({ page }) => {
+  const file = b64(`${fixtureBase}/number-formats.xlsx`);
+  await page.goto(`/onlinePreview?url=${encodeURIComponent(file)}`);
+  await expect(page.locator('#button-area')).toBeVisible();
+  await expect(page.locator('#error-message')).toBeHidden();
+  const cells = await page.evaluate(() => {
+    const row = (window as any).luckysheet.getSheet().data[0];
+    return [row[1].f, row[1].m, row[2].m];
+  });
+  expect(cells).toEqual(['=A1', '45455', '7月16日']);
+});
+
 test('12 pptx preview', async ({ request }) => {
   const body = await openPreviewBody(request, `${fixtureBase}/sample.pptx`, true);
   expectAnyContains(body, ['ppt', 'sample.pptx', 'office'], 'pptx preview');
