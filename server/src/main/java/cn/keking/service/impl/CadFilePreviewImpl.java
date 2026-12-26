@@ -65,8 +65,8 @@ public class CadFilePreviewImpl implements FilePreview {
         }
 
         // 判断之前是否已转换过，如果转换过，直接返回，否则执行转换
-        if (forceUpdatedCache || !fileHandlerService.listConvertedFiles().containsKey(cacheName)
-                || !ConfigConstants.isCacheEnabled()) {
+        boolean cacheEnabled = ConfigConstants.isCacheEnabled();
+        if (forceUpdatedCache || !cacheEnabled || !fileHandlerService.listConvertedFiles().containsKey(cacheName)) {
 
             // 检查是否已在转换中
             ReturnResponse<String> response = DownloadUtils.downLoad(fileAttribute, fileName);
@@ -79,14 +79,26 @@ public class CadFilePreviewImpl implements FilePreview {
             if (StringUtils.hasText(outFilePath)) {
                 try {
                     // 启动异步转换，并添加回调处理
-                    startAsyncConversion(filePath, outFilePath, cacheName, fileAttribute);
+                    CompletableFuture<Boolean> conversion = startAsyncConversion(
+                            filePath, outFilePath, cacheName, fileAttribute, cacheEnabled);
+                    // Without a cache entry, reloading the waiting page would submit another
+                    // conversion forever. CadToPdfService already enforces the task timeout.
+                    if (!cacheEnabled) {
+                        if (!Boolean.TRUE.equals(conversion.get())) {
+                            return otherFilePreview.notSupportedFile(model, fileAttribute, "CAD转换失败，请检查文件或转换日志");
+                        }
+                        return renderPreview(model, cacheName, outFilePath, officePreviewType, cadPreviewType, fileAttribute);
+                    }
                     // 返回等待页面
                     model.addAttribute("fileName", fileName);
 					model.addAttribute("time", refreshSchedule);
                     model.addAttribute("message", "文件正在转换中，请稍候...");
                     return WAITING_FILE_PREVIEW_PAGE;
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return otherFilePreview.notSupportedFile(model, fileAttribute, "CAD转换等待已中断");
                 } catch (Exception e) {
-                    logger.error("Failed to start CAD conversion: {}", filePath, e);
+                    logger.error("CAD conversion failed: {}", filePath, e);
                     return otherFilePreview.notSupportedFile(model, fileAttribute, "CAD转换异常，请联系管理员");
                 }
             }
@@ -98,8 +110,8 @@ public class CadFilePreviewImpl implements FilePreview {
     /**
      * 启动异步转换，并在转换完成后处理后续操作
      */
-    private void startAsyncConversion(String filePath, String outFilePath,
-                                      String cacheName, FileAttribute fileAttribute) {
+    private CompletableFuture<Boolean> startAsyncConversion(String filePath, String outFilePath,
+            String cacheName, FileAttribute fileAttribute, boolean cacheEnabled) {
 
         //获取cad转换路径
         String cadConverterPath = ConfigConstants.getCadConverterPath();
@@ -129,15 +141,16 @@ public class CadFilePreviewImpl implements FilePreview {
         }
 
         // 添加转换完成后的回调
-        conversionFuture.whenCompleteAsync((success, throwable) -> {
+        boolean deleteSource = !fileAttribute.isCompressFile() && Boolean.TRUE.equals(ConfigConstants.getDeleteSourceFile());
+        return conversionFuture.whenCompleteAsync((success, throwable) -> {
             if (success != null && success) {
                 try {
                     // 1. 是否保留CAD源文件（只在转换成功后才删除）
-                    if (!fileAttribute.isCompressFile() && ConfigConstants.getDeleteSourceFile()) {
+                    if (deleteSource) {
                         KkFileUtils.deleteFileByPath(filePath);
                     }
                     // 2. 加入缓存（只在转换成功后才添加）
-                    if (ConfigConstants.isCacheEnabled()) {
+                    if (cacheEnabled) {
                         fileHandlerService.addConvertedFile(cacheName,
                                 fileHandlerService.getRelativePath(outFilePath));
                     }
