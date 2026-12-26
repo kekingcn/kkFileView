@@ -2733,9 +2733,10 @@ var LuckySheetCelldata = /** @class */function (_super) {
         }
       }
       if (numFmtId != undefined) {
-        var numf = numfmts[parseInt(numFmtId)];
+        // A localized built-in format can be absent from both the workbook and our table.
+        var numf = numfmts[parseInt(numFmtId, 10)];
         var cellFormat = new LuckyBase_1.LuckySheetCellFormat();
-        cellFormat.fa = method_1.escapeCharacter(numf);
+        cellFormat.fa = numf == null ? 'General' : method_1.escapeCharacter(numf);
         // console.log(numf, numFmtId, this.v);
         cellFormat.t = t || 'd';
         cellValue.ct = cellFormat;
