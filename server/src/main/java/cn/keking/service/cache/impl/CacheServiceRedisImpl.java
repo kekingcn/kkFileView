@@ -70,6 +70,8 @@ public class CacheServiceRedisImpl implements CacheService {
 
     @Override
     public List<String> getImgCache(String key) {
+        // 与 CacheServiceJDKImpl 语义对齐：compressFileKey 在非压缩包预览场景为 null，
+        // Redisson 4.x 对 null key 会抛 NPE(map key can't be null)，此处返回空集兜底
         if (StringUtils.isEmpty(key)) {
             return new ArrayList<>();
         }
